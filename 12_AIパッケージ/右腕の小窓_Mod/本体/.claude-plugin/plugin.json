@@ -1,0 +1,6 @@
+{
+  "name": "asa-komado",
+  "version": "0.1.0",
+  "description": "右腕の小窓：todoの未完了タスクをAI判定順に並べ、朝ブリーフをボタン1つで呼び出すチャット横の小窓",
+  "types": "./types/index.d.ts"
+}
