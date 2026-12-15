@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI組織ダッシュボード</title>
+<meta name="claude:search" content="AIの社員たちが組織図の上で仕事を受け渡しする様子を見せるダッシュボード。社長・経営参謀・右腕AIと各係のカードが並び、光の粒が仕事の流れを示す。出動ボタンを押すと、朝ブリーフやAIニュースなどの係が実際にクラウドで仕事を始める。AI組織図、AIエージェントの管制画面。">
 <style>
   :root{
     --bg:#070b16; --panel:#0e1527; --panel2:#121b33; --line:#22304f; --text:#e6ecff; --sub:#8a97b8;
@@ -117,6 +118,25 @@
   .ticker .lab{font-size:10px;border-radius:5px;padding:1px 5px;margin-left:6px;font-weight:800}
   .lab.esc{background:#4c1d24;color:#fda4af}.lab.rej{background:#1e293b;color:#94a3b8}.lab.ok{background:#052e1f;color:#6ee7b7}
 
+  /* 出動ボタン */
+  .dispatch{padding:12px 18px 14px;border-bottom:1px solid var(--line)}
+  .dispatch h2{font-size:15px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:8px}
+  .dispatch h2 small{color:var(--sub);font-weight:500;font-size:11.5px}
+  .dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+  .dcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+  .dcard b{font-size:13.5px}
+  .dcard p{color:var(--sub);font-size:11.5px;line-height:1.45;flex:1}
+  .go{min-height:44px;border-radius:10px;border:1px solid #1f4d66;background:linear-gradient(180deg,#0e3a55,#0b2b40);color:#e0f2fe;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+  .go:hover{border-color:var(--sanbo)}.go:disabled{opacity:.5;cursor:default}
+  .go:focus-visible{outline:2px solid var(--sanbo);outline-offset:2px}
+  a.go{display:flex;align-items:center;justify-content:center;text-decoration:none}
+  .needs{font-size:10.5px;color:#fcd34d}
+  .dst{font-size:11px;color:var(--sub);min-height:1.3em}
+  .dst.ok{color:var(--good)}.dst.err{color:var(--warn)}
+  .dnote{font-size:11px;color:var(--sub);margin-top:8px}
+  .dnote a{color:var(--sanbo)}
+  .lab.real{background:#0c2a44;color:#7dd3fc}.lab.demo{background:#2a2410;color:#fcd34d}
+
   @keyframes blink{50%{opacity:.25}}
   @keyframes twinkle{0%,100%{opacity:.15}50%{opacity:.9}}
   @keyframes pop{from{transform:translate(-50%,-80%) scale(.8);opacity:0}to{transform:translate(-50%,-100%) scale(1);opacity:1}}
@@ -166,6 +186,12 @@
 
   <section class="kpis" id="kpis"></section>
 
+  <section class="dispatch" id="dispatch">
+    <h2>▶ 出動ボタン <small>押すと、本物のAI社員がクラウドで仕事を始めます。終わるとスマホに通知が届きます。</small></h2>
+    <div class="dgrid" id="dgrid"></div>
+    <p class="dnote" id="dnote"></p>
+  </section>
+
   <main class="stage" id="stage">
     <svg id="wires"></svg>
     <div class="row1">
@@ -188,7 +214,7 @@
    ===================================================================== */
 const CONFIG = {
   product: "AI組織ダッシュボード",
-  version: "v1.0 納品版（2026-10-31）",
+  version: "v1.1（2026-12-15・出動ボタン追加）",
   provider: "提供：株式会社MyUniBith",
   brand: "株式会社MyUniBith × 合同会社lajapan",
   // 動きの出どころ：replay＝よくある仕事の流れを再現して見せる／live＝実際の記録を流す（実データ接続後）
@@ -211,20 +237,23 @@ const CONFIG = {
       depts:[
         { name:"☀ 朝ブリーフ", staff:[
           { id:"brief", name:"朝ブリーフ係", desc:"優先3つ・捨てる3つ", lv:9 },
-          { id:"memo",  name:"雑メモ整理係", desc:"殴り書きをtodoへ", lv:6 } ]},
+          { id:"memo",  name:"雑メモ整理係", desc:"殴り書きをtodoへ", lv:6 },
+          { id:"review", name:"週次レビュー係", desc:"1週間の振り返り", lv:3 } ]},
         { name:"🎓 AI研修", staff:[
           { id:"teian",  name:"提案書係", desc:"研修提案の下書き", lv:5 },
           { id:"shiryo", name:"研修資料係", desc:"過去回の再利用", lv:7 },
           { id:"news",   name:"AIニュース係", desc:"最新情報を3行で", lv:8 },
-          { id:"book",   name:"書籍係", desc:"章立て・構成案", lv:3 } ]},
+          { id:"book",   name:"書籍係", desc:"章立て・構成案", lv:3 },
+          { id:"toudan", name:"登壇準備係", desc:"2週間先の準備漏れ", lv:2 } ]},
         { name:"🛒 Shopee", staff:[
           { id:"arari",    name:"粗利分析係", desc:"SKU別の実質粗利", lv:6 },
-          { id:"toiawase", name:"問い合わせ係", desc:"返信の下書き", lv:7 },
+          { id:"toiawase", name:"問い合わせ係", desc:"Gmailの返信下書き", lv:7 },
           { id:"trend",    name:"トレンド係", desc:"主力3カテゴリ定点", lv:4 },
           { id:"camp",     name:"キャンペーン係", desc:"11.11 / 12.12 準備", lv:5 } ]},
         { name:"⚙ 仕組み化", staff:[
           { id:"tmpl",   name:"テンプレ係", desc:"繰り返し作業を型に", lv:4 },
-          { id:"manual", name:"マニュアル係", desc:"自分以外でも回せる手順", lv:2 } ]},
+          { id:"manual", name:"マニュアル係", desc:"自分以外でも回せる手順", lv:2 },
+          { id:"katazuke", name:"ファイル片付け係", desc:"種類と月で仕分け（PCアプリ）", lv:1 } ]},
         { name:"✓ 品質・ガード", staff:[
           { id:"qc",   name:"品質チェック係", desc:"出す前の最終確認", lv:8 },
           { id:"dont", name:"DON'Tチェック係", desc:"今期やらないことを止める", lv:6 } ]},
@@ -239,6 +268,19 @@ const CONFIG = {
           { id:"hantei",    name:"本人に回す判定係", desc:"お金・クレーム・契約は代表へ", lv:7 },
           { id:"furikaeri", name:"振り返り係", desc:"よく出る質問を手本に", lv:4 } ]},
       ]},
+  ],
+  // 出動ボタン（本物のAI社員を呼び出す）。trigger＝Claude Codeに登録した「予定に入れておく仕事」の番号
+  //  needs：動くために、その仕事の設定画面で道具（コネクタ）をつなぐ必要があるもの。つないだら消す
+  remoteServer: "claude-code-remote",
+  resultsUrl: "https://claude.ai/code",
+  buttons: [
+    { staff:"brief",    trigger:"trig_016Ahxt8VFGijLBnSuKaU1tU", what:"todo・雑メモ・カレンダーから、今日の優先3つ・捨てる3つ・時間配分", rooms:["01","07","08"], needs:"Googleカレンダー" },
+    { staff:"toiawase", trigger:"trig_01PpDgs79Ad38KMumZvjN927", what:"Gmailの未返信の問い合わせに、返信の下書き（送信はしない）", rooms:["01","02"], needs:"Gmail" },
+    { staff:"news",     trigger:"trig_01Eg8mZviwoL98qFDe1PZbrv", what:"直近のAIニュース3件と、研修で使えるネタ1つ", rooms:["03"] },
+    { staff:"memo",     trigger:"trig_01Wma9Z93FCCUAcnSqPXrrcn", what:"雑メモを、todo・案件別・判断記録に振り分ける案", rooms:["07","08","02"] },
+    { staff:"review",   trigger:"trig_012JncMYdv3hvm3xoEBLqptd", what:"1週間の振り返り、来週の時間配分、仕組み化の宿題1つ", rooms:["06","08","10"] },
+    { staff:"toudan",   trigger:"trig_01WrTLWY9mThWH4FdP4DmMMD", what:"2週間先までの研修・登壇の準備漏れチェック", rooms:["02","08"], needs:"Googleカレンダー" },
+    { staff:"katazuke", url:"https://claude.ai/artifact/5Nwx1vhhgcGUvBqg3qbDy7", what:"パソコンのファイルを種類と月で仕分け（パソコン用アプリ。押すとアプリの画面へ）" },
   ],
   // 会社の記憶（ワークスペースの部屋）
   rooms: [
@@ -288,6 +330,13 @@ const CONFIG = {
     [["sanbo","book","第4章の構成案を","order",["05","04"]],
      ["book","sanbo","構成案を3パターン用意","ok"],
      ["sanbo","owner","どの案にしますか？【要本人判断】","esc"]],
+    [["owner","sanbo","今週の振り返りを","order"],
+     ["sanbo","review","1週間分をまとめて","order",["06","08","10"]],
+     ["review","sanbo","来週の配分案と仕組み化の宿題1つ","ok"]],
+    [["sanbo","toudan","来週の登壇の準備を確認","order",["02"]],
+     ["toudan","sanbo","資料2点とアンケート準備が未着手【高】","ok"]],
+    [["owner","katazuke","ダウンロードを片付けて","order"],
+     ["katazuke","owner","32件を種類と月で仕分けました","ok"]],
   ],
 };
 
@@ -515,7 +564,7 @@ function seedCounters(){
 /* ---------- 下の記録 ---------- */
 function log(from, to, text, kind){
   const t = new Date().toTimeString().slice(0,5);
-  const lab = kind==="esc" ? `<span class="lab esc">本人へ</span>` : kind==="rej" ? `<span class="lab rej">捨てる</span>` : kind==="ok" ? `<span class="lab ok">完了</span>` : "";
+  const lab = kind==="real" ? `<span class="lab real">本物</span>` : kind==="demo" ? `<span class="lab demo">見本</span>` : kind==="esc" ? `<span class="lab esc">本人へ</span>` : kind==="rej" ? `<span class="lab rej">捨てる</span>` : kind==="ok" ? `<span class="lab ok">完了</span>` : "";
   const d = document.createElement("div");
   d.innerHTML = `<span class="t">${t}</span><span class="who">${NODES[from].name} → ${NODES[to].name}</span><span class="what">${text}</span>${lab}`;
   const tk = $("#ticker"); tk.prepend(d);
@@ -524,7 +573,8 @@ function log(from, to, text, kind){
 
 /* ---------- 仕事の流れを再生 ---------- */
 const wait = ms => new Promise(r=>setTimeout(r,ms));
-async function waitIfPaused(){ while (paused) await wait(300); }
+async function waitIfPaused(){ while (paused || realRun) await wait(300); }
+let realRun = false;
 let escCount = 0;
 async function runStep([from,to,text,kind,rooms]){
   await waitIfPaused();
@@ -555,6 +605,90 @@ async function loop(){
   }
 }
 
+/* ---------- 出動ボタン ---------- */
+const DIS = { mcp:null };
+const RUNST = { SUCCEEDED:"完了", SUCCESS:"完了", RUNNING:"作業中", FAILED:"失敗", PENDING:"準備中" };
+const stamp = ms => { const d=new Date(ms); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
+function buildDispatch(){
+  $("#dgrid").innerHTML = CONFIG.buttons.map((b,i)=>{
+    const n = NODES[b.staff];
+    return `<div class="dcard"><b>${n ? n.name : b.staff}</b><p>${b.what}</p>
+      ${b.needs ? `<span class="needs">要設定：${b.needs}をつなぐ</span>` : ""}
+      ${b.url ? `<a class="go" href="${b.url}" target="_blank" rel="noopener">アプリを開く</a>` : `<button class="go" data-i="${i}">▶ 出動</button>`}
+      <span class="dst" id="dst-${i}"></span></div>`;
+  }).join("");
+  $("#dgrid").onclick = e => { const b = e.target.closest("button.go"); if (b) dispatch(+b.dataset.i, b); };
+  $("#dnote").textContent = "この画面をClaudeで開いて押すと、本物が出動します。ファイルとして開いたときは、動きの見本だけを見せます。";
+}
+async function initRemote(){
+  try{
+    if (!window.claude || !window.claude.use) return;
+    const m = await window.claude.use("mcp");
+    if (!m) return;
+    DIS.mcp = m;
+    $("#dnote").innerHTML = `押すと本物のAI社員が出動します。結果は<a href="${CONFIG.resultsUrl}" target="_blank" rel="noopener">Claude Codeの画面</a>に届き、終わるとスマホに通知が来ます。初めて押すときだけ、許可を聞かれます。`;
+    refreshLast();
+  }catch(e){}
+}
+async function refreshLast(){
+  if (!DIS.mcp) return;
+  try{
+    const r = await DIS.mcp.callTool(CONFIG.remoteServer, "list_triggers", { limit:100 }, { cache:false });
+    let p = r.payload; if (typeof p === "string"){ try{ p = JSON.parse(p); }catch(_){} }
+    const list = Array.isArray(p) ? p : (p && (p.triggers || p.data)) || [];
+    CONFIG.buttons.forEach((b,i)=>{
+      const t = list.find(x => x && x.id === b.trigger); if (!t) return;
+      const el = $("#dst-"+i); if (el.classList.contains("ok") || el.classList.contains("err")) return;
+      if (t.enabled === false){ el.textContent = "この係は停止中です"; return; }
+      const lr = t.last_run;
+      if (lr && lr.fired_at){ const st = String(lr.status||"").replace(/^.*_/,""); el.textContent = `前回：${stamp(Date.parse(lr.fired_at))}（${RUNST[st] || "記録あり"}）`; }
+    });
+  }catch(e){ /* 前回の記録が読めないだけ。ボタンは使える */ }
+}
+async function animateReal(staff, rooms, real){
+  realRun = true;
+  const name = NODES[staff].name;
+  const steps = [["owner","sanbo",`${name}、出動！`,"order"],["sanbo",staff,"お願いします","order",rooms]];
+  for (const [from,to,text,_,rm] of steps){
+    if (!paused){ setState(from,"busy","依頼中"); await fly(from,to,real?"#7dd3fc":"#fcd34d"); setState(from,null,"待機中"); bubble(to,text,""); }
+    log(from,to,text, real ? "real" : "demo");
+    setState(to,"busy", real && to===staff ? "出動中（本物）" : "作業中");
+    if (real && to===staff){ bump("s-dispatch"); HOURS[new Date().getHours()]++; drawSpark(); }
+    if (rm && !paused) await readMemory(rm);
+    await wait(900);
+  }
+  setState("sanbo",null,"待機中");
+  setTimeout(()=> setState(staff,null,"待機中"), real ? 30000 : 2500);
+  realRun = false;
+}
+async function dispatch(i, btn){
+  const b = CONFIG.buttons[i], el = $("#dst-"+i);
+  btn.disabled = true;
+  if (!DIS.mcp){
+    el.className = "dst"; el.textContent = "見本の動きです（Claudeで開くと本物が出動）";
+    await animateReal(b.staff, b.rooms, false);
+    btn.disabled = false; return;
+  }
+  el.className = "dst"; el.textContent = "出動を頼んでいます…";
+  try{
+    await DIS.mcp.callTool(CONFIG.remoteServer, "fire_trigger", { trigger_id:b.trigger });
+    el.className = "dst ok"; el.textContent = `${stamp(Date.now())} 出動しました。終わるとスマホに通知が届きます`;
+    animateReal(b.staff, b.rooms, true);
+    setTimeout(()=>{ btn.disabled = false; }, 60000);   // 押し間違いで2回出動しないように1分休む
+  }catch(err){
+    const c = err && err.code;
+    el.className = "dst err";
+    el.textContent =
+      (c==="approval_required" || c==="not_in_manifest" || c==="consent_required") ? "許可が必要です。もう一度押して「許可」を選んでください" :
+      (c==="needs_reauth" || c==="server_not_connected" || c==="selection_required") ? "Claude Codeとのつながりを確認してください（設定 → コネクタ）" :
+      (c==="blocked_by_policy") ? "この画面からは出動できない設定になっています" :
+      (c==="server_unavailable" || c==="upstream_error") ? "出動できたか分かりません。少し待って結果の画面を確かめてから押し直してください" :
+      (c==="tool_error") ? "出動できませんでした：" + String(err.message||"").slice(0,80) :
+      "出動できませんでした。しばらくしてからもう一度押してください";
+    btn.disabled = false;
+  }
+}
+
 /* ---------- 時計・一時停止 ---------- */
 let today = new Date().getDate();
 setInterval(()=>{
@@ -573,7 +707,7 @@ $("#pause").onclick = ()=>{
   $("#pause").textContent = paused ? "▶ 動かす" : "⏸ 動きを止める";
 };
 
-build(); seedCounters();
+build(); seedCounters(); buildDispatch(); initRemote();
 requestAnimationFrame(()=>{ drawWires(); if (paused){ $("#wrap").classList.add("paused"); $("#pause").textContent="▶ 動かす"; } loop(); });
 addEventListener("resize", ()=> requestAnimationFrame(drawWires));
 </script>
