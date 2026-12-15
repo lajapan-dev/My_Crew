@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ファイル片付け係</title>
+<meta name="claude:search" content="フォルダの中に散らかったファイルを、種類（画像・PDF・表・動画など）と月ごとのフォルダに自動で振り分ける片付けアプリ。対象フォルダを選び、移動の予定を一覧で確かめてから実行し、あとから元に戻すこともできる。デスクトップやダウンロードの整理ツール、ファイル仕分け係。">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,600&family=Noto+Sans+JP:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8ebf0);--sub:light-dark(#5a6170,#a3aab8);--line:light-dark(#dfe3ea,#2a303b);--panel:light-dark(#f4f6f9,#171b22);--red:light-dark(#c1121f,#ff5c66);--blue:light-dark(#0b4f8a,#6fb2f0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--blue);color:#fff;padding:22px 20px 26px}
+header div,main{max-width:1100px;margin:0 auto}
+h1{font:600 clamp(30px,5vw,44px)/1.1 Literata,"Noto Sans JP",serif;margin:0 0 6px}
+header p{margin:0;opacity:.9;max-width:62ch}
+main{padding:20px 16px 48px;display:grid;gap:22px}
+h2{font-size:19px;margin:0 0 10px}
+section{border-top:1px solid var(--line);padding-top:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;font-size:16px;min-height:44px;border-radius:8px}
+button{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 16px;cursor:pointer}
+button.on{border-color:var(--blue);background:var(--blue);color:#fff}
+button.go{background:var(--red);border-color:var(--red);color:#fff;font-weight:700;padding:0 22px}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select{border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}
+input{flex:1 1 260px}
+.note{color:var(--sub);font-size:14px;margin:6px 0 0}
+.msg{padding:12px 14px;border-radius:8px;background:var(--panel);border-left:4px solid var(--blue)}
+.msg.err{border-color:var(--red)}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:8em minmax(0,1fr) 4em;gap:10px;align-items:center;font-size:15px}
+.bar i{display:block;height:14px;background:var(--blue);border-radius:3px}
+.bar b{text-align:end;font-weight:600}
+.scroll{overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:start;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{position:sticky;top:0;background:var(--panel);font-weight:600}
+td.to{color:var(--blue);overflow-wrap:anywhere}
+td.nm{overflow-wrap:anywhere}
+.demo{font-size:13px;color:var(--red);font-weight:600}
+.big{font:600 clamp(28px,4vw,38px)/1 Literata,"Noto Sans JP",serif;color:var(--red)}
+.stats{display:flex;flex-wrap:wrap;gap:28px;margin-bottom:12px}
+.stats span{display:block;font-size:14px;color:var(--sub)}
+#install{display:none}
+</style>
+</head>
+<body>
+<header><div>
+<h1>ファイル片付け係</h1>
+<p>散らかったフォルダの中のファイルを「種類」と「月」ごとの引き出しに振り分けます。動かす前に必ず予定を見せ、あとから元に戻せます。</p>
+</div></header>
+<main>
+<div id="status" class="msg">準備しています…</div>
+<div id="install" class="row"><button id="installBtn" class="go">アプリとして入れる</button></div>
+
+<section>
+<h2>1. どのフォルダを片付けますか</h2>
+<div class="row" id="presets"></div>
+<div class="row" style="margin-top:8px"><input id="path" value="~/Downloads" aria-label="片付けるフォルダの場所"></div>
+<p class="note">そのフォルダの「直下にあるファイル」だけを動かします。中のフォルダや、隠しファイル、ダウンロード途中のファイルには触りません。</p>
+</section>
+
+<section>
+<h2>2. どう分けますか</h2>
+<div class="row" id="modes"></div>
+<p class="note" id="modeNote"></p>
+</section>
+
+<section>
+<h2>3. 予定を確かめる</h2>
+<div class="row"><button id="scan">中身を調べる</button></div>
+<div id="plan" style="margin-top:14px"></div>
+</section>
+
+<section>
+<h2>4. 片付ける・元に戻す</h2>
+<div class="row"><button id="run" class="go" disabled>この予定どおりに片付ける</button><button id="undo" disabled>前回の片付けを元に戻す</button></div>
+<p class="note">ファイルは「移動」するだけで、消しません。同じ名前のファイルが行き先にあるときは、名前の後ろに (2) などを付けて、上書きしません。</p>
+<div id="result" style="margin-top:12px"></div>
+</section>
+</main>
+<script>
+{
+const KINDS=[
+ ["画像",["jpg","jpeg","png","gif","webp","heic","bmp","tif","tiff","svg","ico","raw","cr2","nef"]],
+ ["PDF",["pdf"]],
+ ["文書",["doc","docx","txt","md","rtf","pages","odt","hwp"]],
+ ["表計算",["xls","xlsx","csv","tsv","numbers","ods"]],
+ ["スライド",["ppt","pptx","key","odp"]],
+ ["動画",["mp4","mov","avi","mkv","wmv","m4v","webm"]],
+ ["音声",["mp3","wav","m4a","aac","flac","ogg","aiff"]],
+ ["圧縮ファイル",["zip","rar","7z","tar","gz","lzh","bz2"]],
+ ["インストーラ",["dmg","pkg","exe","msi","app","apk"]],
+ ["Webページ・データ",["html","htm","json","xml","js","css","py"]]
+];
+const SKIP=/^(\.|desktop\.ini$|thumbs\.db$|~\$)|\.(crdownload|part|download|tmp)$/i;
+const MODES=[
+ {id:"kind-month",label:"種類 → 月",ex:"例：画像 / 2026-12 / 写真.jpg"},
+ {id:"month-kind",label:"月 → 種類",ex:"例：2026-12 / 画像 / 写真.jpg"},
+ {id:"kind",label:"種類だけ",ex:"例：画像 / 写真.jpg"}
+];
+const PRESETS=[["ダウンロード","~/Downloads"],["デスクトップ","~/Desktop"],["書類","~/Documents"]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let desk=null,sep="/",mode="kind-month",plan=[],busy=false;
+try{mode=localStorage.getItem("kt-mode")||mode;const p=localStorage.getItem("kt-path");if(p)$("path").value=p}catch(e){}
+
+const kindOf=name=>{const m=name.match(/\.([^.]+)$/);const ext=m?m[1].toLowerCase():"";for(const[k,l]of KINDS)if(l.includes(ext))return k;return "その他"};
+const ym=ms=>{const d=new Date(ms);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")};
+const join=(...a)=>a.join(sep).replace(/[\\/]+/g,sep);
+const dest=(f)=>mode==="kind"?[f.kind]:mode==="kind-month"?[f.kind,f.month]:[f.month,f.kind];
+
+function say(t,err){const s=$("status");s.textContent=t;s.className="msg"+(err?" err":"")}
+
+function drawModes(){
+ $("modes").innerHTML=MODES.map(m=>`<button data-m="${m.id}" class="${m.id===mode?"on":""}">${m.label}</button>`).join("");
+ $("modeNote").textContent=MODES.find(m=>m.id===mode).ex+"（日付は、ファイルを最後に変更した日で決めます）";
+}
+$("presets").innerHTML=PRESETS.map(([l,p])=>`<button data-p="${p}">${l}</button>`).join("");
+$("presets").onclick=e=>{const b=e.target.closest("button");if(b){$("path").value=b.dataset.p;clearPlan()}};
+$("path").oninput=clearPlan;
+$("modes").onclick=e=>{const b=e.target.closest("button");if(!b)return;mode=b.dataset.m;try{localStorage.setItem("kt-mode",mode)}catch(_){}drawModes();if(plan.length)showPlan(plan,$("plan").dataset.demo==="1")};
+drawModes();
+
+function clearPlan(){plan=[];$("plan").innerHTML="";$("run").disabled=true}
+
+function showPlan(list,demo){
+ $("plan").dataset.demo=demo?"1":"";
+ if(!list.length){$("plan").innerHTML=`<p class="msg">片付けるファイルはありませんでした。きれいな状態です。</p>`;$("run").disabled=true;return}
+ const counts={};list.forEach(f=>counts[f.kind]=(counts[f.kind]||0)+1);
+ const order=Object.entries(counts).sort((a,b)=>b[1]-a[1]);const max=order[0][1];
+ const months=new Set(list.map(f=>f.month)).size;
+ $("plan").innerHTML=(demo?`<p class="demo">これは見本です。アプリとして入れると、あなたのパソコンのフォルダで調べます。</p>`:"")+
+ `<div class="stats"><div><span>動かすファイル</span><b class="big">${list.length}</b></div><div><span>種類</span><b class="big">${order.length}</b></div><div><span>またがる月</span><b class="big">${months}</b></div></div>`+
+ `<div class="bars">${order.map(([k,n])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${Math.max(4,n/max*100)}%"></i><b>${n}件</b></div>`).join("")}</div>`+
+ `<div class="scroll" style="margin-top:14px"><table><thead><tr><th>ファイル</th><th>行き先</th></tr></thead><tbody>${list.map(f=>`<tr><td class="nm">${esc(f.name)}</td><td class="to">${esc(dest(f).join(" / "))}</td></tr>`).join("")}</tbody></table></div>`;
+ $("run").disabled=demo||busy;
+}
+
+function demo(){
+ const now=Date.now(),d=864e5;
+ const s=[["研修アンケート集計.xlsx",2],["登壇資料_最終.pptx",5],["請求書_A社.pdf",9],["スクリーンショット 2026-12-03.png",12],["Shopee手数料表.csv",20],["IMG_2120.png",33],["議事メモ.docx",40],["研修動画_第1回.mp4",45],["Claude_setup.dmg",60],["素材まとめ.zip",70]];
+ showPlan(s.map(([n,a])=>({name:n,kind:kindOf(n),month:ym(now-a*d)})),true);
+}
+
+async function scan(){
+ const base=$("path").value.trim();if(!base)return;
+ try{localStorage.setItem("kt-path",base)}catch(_){}
+ busy=true;$("scan").disabled=true;say("フォルダの中身を調べています…");
+ try{
+  const ents=await desk.fs.readdir(base);const list=[];
+  for(const e of ents){
+   if(!e.isFile||SKIP.test(e.name))continue;
+   const st=await desk.fs.stat(join(base,e.name)).catch(()=>null);if(!st)continue;
+   list.push({name:e.name,kind:kindOf(e.name),month:ym(st.mtimeMs)});
+  }
+  list.sort((a,b)=>a.kind.localeCompare(b.kind,"ja")||a.name.localeCompare(b.name,"ja"));
+  plan=list;plan.base=base;showPlan(list,false);
+  say(list.length?`${list.length}件のファイルが見つかりました。下の予定を確かめてから「片付ける」を押してください。`:"片付けるファイルはありませんでした。");
+ }catch(err){
+  say(err.message.startsWith("ENOENT")?"そのフォルダが見つかりません。場所を確かめてください。":err.message.startsWith("EPERM")?"パソコンのファイルを扱う許可がありません。許可を出すと使えます。":"調べられませんでした："+err.message,true);
+  if(err.message.startsWith("EPERM"))offerPerm();
+ }finally{busy=false;$("scan").disabled=false}
+}
+
+async function freeName(dir,name){
+ if(!await desk.fs.exists(join(dir,name)))return name;
+ const m=name.match(/^(.*?)(\.[^.]*)?$/);
+ for(let i=2;i<1000;i++){const n=`${m[1]} (${i})${m[2]||""}`;if(!await desk.fs.exists(join(dir,n)))return n}
+ throw new Error("EEXIST: 同じ名前が多すぎます");
+}
+
+async function run(){
+ if(!plan.length)return;busy=true;$("run").disabled=true;$("scan").disabled=true;
+ const base=plan.base,log=[];let fail=0;
+ for(let i=0;i<plan.length;i++){
+  const f=plan[i];say(`片付けています… ${i+1} / ${plan.length}`);
+  try{
+   const dir=join(base,...dest(f));await desk.fs.mkdir(dir,{recursive:true});
+   const nm=await freeName(dir,f.name);const from=join(base,f.name),to=join(dir,nm);
+   await desk.fs.rename(from,to);log.push({from,to});
+  }catch(e){fail++}
+ }
+ try{localStorage.setItem("kt-last",JSON.stringify({base,at:new Date().toLocaleString("ja-JP"),log}))}catch(_){}
+ $("result").innerHTML=`<p class="msg">${log.length}件を片付けました${fail?`（${fail}件は動かせませんでした。開いたままのファイルかもしれません）`:""}。<button id="openDir" style="margin-left:8px">フォルダを開く</button></p>`;
+ $("openDir").onclick=()=>desk.shell.openPath(base).catch(()=>{});
+ say("片付けが終わりました。気に入らなければ「元に戻す」でいつでも戻せます。");
+ busy=false;$("scan").disabled=false;clearPlan();refreshUndo();
+}
+
+function last(){try{return JSON.parse(localStorage.getItem("kt-last")||"null")}catch(_){return null}}
+function refreshUndo(){const l=last();$("undo").disabled=!desk?.fs||!l||!l.log.length;if(l&&l.log.length)$("undo").textContent=`前回（${l.at}・${l.log.length}件）を元に戻す`}
+
+async function undo(){
+ const l=last();if(!l)return;busy=true;$("undo").disabled=true;let ok=0,fail=0;
+ for(const m of l.log.slice().reverse()){
+  try{if(await desk.fs.exists(m.from)){fail++;continue}await desk.fs.rename(m.to,m.from);ok++}catch(e){fail++}
+ }
+ try{localStorage.removeItem("kt-last")}catch(_){}
+ $("result").innerHTML=`<p class="msg">${ok}件を元の場所に戻しました${fail?`（${fail}件は戻せませんでした。すでに動かしたか、同じ名前のファイルがあります）`:""}。空になった引き出しフォルダは、そのまま残しています。</p>`;
+ say("元に戻しました。");busy=false;refreshUndo();
+}
+
+function offerPerm(){
+ const b=document.createElement("button");b.textContent="許可の設定を開く";
+ b.onclick=()=>desk.permissions.manage().catch(()=>{});$("status").append(" ",b);
+}
+
+function icon(){
+ const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d");
+ g.fillStyle="#0b4f8a";g.beginPath();g.roundRect(0,0,256,256,56);g.fill();
+ const rows=[["#ffffff",70],["#ffffff",118],["#c1121f",166]];
+ for(const[col,y]of rows){g.fillStyle=col;g.beginPath();g.roundRect(52,y,152,38,8);g.fill();g.fillStyle=col==="#ffffff"?"#0b4f8a":"#ffffff";g.fillRect(108,y+15,40,8)}
+ return c.toDataURL("image/png");
+}
+
+$("scan").onclick=()=>desk?.fs?scan():demo();
+$("run").onclick=run;$("undo").onclick=undo;
+
+demo();
+(window.claude?.use?window.claude.use("desktop"):Promise.resolve(null)).then(async d=>{
+ desk=d;
+ if(d?.fs){
+  d.app.dock.setIcon(icon()).catch(()=>{});
+  clearPlan();refreshUndo();
+  say("フォルダを選んで「中身を調べる」を押してください。初めての時だけ、パソコンのファイルを扱う許可を聞かれます。");
+  return;
+ }
+ const offer=async st=>{
+  if(st==="opened"||st==="cancelled")return;
+  const open=st==="installed"&&d.install.open;
+  if(open||st==="available"){
+   $("install").style.display="flex";$("installBtn").textContent=open?"アプリを開く":"アプリとして入れる";
+   $("installBtn").onclick=()=>d.install[open?"open":"request"]().then(offer,()=>{});
+   say("いま表示しているのは見本です。実際のフォルダを片付けるには、アプリとしてパソコンに入れてください。");
+  }else say("いま表示しているのは見本です。実際に片付けるには、パソコン用のClaudeアプリでこのページを開き、「アプリとして入れる（Install as app）」を選んでください。");
+ };
+ offer(d?.install?await d.install.state().catch(()=>"unavailable"):"unavailable");
+}).catch(()=>say("いま表示しているのは見本です。パソコン用のClaudeアプリで開くと、アプリとして入れられます。"));
+}
+</script>
+</body>
+</html>
