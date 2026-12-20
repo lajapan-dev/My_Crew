@@ -188,7 +188,7 @@
    ===================================================================== */
 const CONFIG = {
   product: "AI組織ダッシュボード",
-  version: "v1.0 納品版（2026-10-31）",
+  version: "v1.1 納品版（2026-12-20）",
   provider: "提供：株式会社MyUniBith",
   brand: "株式会社MyUniBith × 合同会社lajapan",
   // 動きの出どころ：replay＝よくある仕事の流れを再現して見せる／live＝実際の記録を流す（実データ接続後）
@@ -207,21 +207,21 @@ const CONFIG = {
   teams: [
     { id:"sanbo", name:"経営参謀", engine:"Claude Code", color:"#38bdf8", cls:"ceo-sanbo",
       ceoDesc:"判断基準に沿って仕事を振り分ける",
-      tools:["Gmail","スプレッドシート","カレンダー","Chatwork","会社の記憶"],
+      tools:["Gmail","スプレッドシート","カレンダー","Chatwork","会社の記憶","表（Sheets）","ボード（Whiteboards）","数字の報告（Data）"],
       depts:[
         { name:"☀ 朝ブリーフ", staff:[
-          { id:"brief", name:"朝ブリーフ係", desc:"優先3つ・捨てる3つ", lv:9 },
+          { id:"brief", name:"朝ブリーフ係", desc:"優先3つ・週次の数字報告", lv:9 },
           { id:"memo",  name:"雑メモ整理係", desc:"殴り書きをtodoへ", lv:6 } ]},
         { name:"🎓 AI研修", staff:[
           { id:"teian",  name:"提案書係", desc:"研修提案の下書き", lv:5 },
           { id:"shiryo", name:"研修資料係", desc:"過去回の再利用", lv:7 },
           { id:"news",   name:"AIニュース係", desc:"最新情報を3行で", lv:8 },
-          { id:"book",   name:"書籍係", desc:"章立て・構成案", lv:3 } ]},
+          { id:"book",   name:"書籍係", desc:"章立てをボードに", lv:3 } ]},
         { name:"🛒 Shopee", staff:[
-          { id:"arari",    name:"粗利分析係", desc:"SKU別の実質粗利", lv:6 },
+          { id:"arari",    name:"粗利分析係", desc:"SKU別の粗利を表に", lv:6 },
           { id:"toiawase", name:"問い合わせ係", desc:"返信の下書き", lv:7 },
           { id:"trend",    name:"トレンド係", desc:"主力3カテゴリ定点", lv:4 },
-          { id:"camp",     name:"キャンペーン係", desc:"11.11 / 12.12 準備", lv:5 } ]},
+          { id:"camp",     name:"キャンペーン係", desc:"3.3 の段取りボード", lv:5 } ]},
         { name:"⚙ 仕組み化", staff:[
           { id:"tmpl",   name:"テンプレ係", desc:"繰り返し作業を型に", lv:4 },
           { id:"manual", name:"マニュアル係", desc:"自分以外でも回せる手順", lv:2 } ]},
@@ -243,7 +243,7 @@ const CONFIG = {
   // 会社の記憶（ワークスペースの部屋）
   rooms: [
     ["01","土台"],["02","管理対象"],["03","外部データ"],["04","調査"],["05","判断記録"],["06","作業記録"],
-    ["07","雑メモ"],["08","todo"],["09","テンプレ"],["10","中間まとめ"],["11","右腕AI"]
+    ["07","雑メモ"],["08","todo"],["09","テンプレ"],["10","中間まとめ"],["11","右腕AI"],["12","AIパッケージ"]
   ],
   // 仕事の流れの見本。[誰から, 誰へ, 吹き出し, 種類, 読む部屋]
   //  種類：order=依頼 / ok=AIで完了 / esc=本人に回す / rej=今期やらない
@@ -256,11 +256,17 @@ const CONFIG = {
      ["teian","qc","チェックお願いします","order"],
      ["qc","sanbo","助成金の記載OK","ok"],
      ["sanbo","owner","提案書の最終確認をお願いします【要本人判断】","esc"]],
+    [["sanbo","brief","今週の国別売上を報告ページにまとめて","order",["03"]],
+     ["brief","sanbo","SG・MY・PHのグラフと読み解きができました","ok"],
+     ["sanbo","owner","今週の数字の報告です","ok"]],
     [["sanbo","news","今日のAI最新情報を3行で","order",["03"]],
      ["news","sanbo","要点3つ＋研修ネタ1つ【コンテンツ資産化】","ok"]],
     [["staff","migi","見積書のひな形はどこですか？","order"],
      ["migi","kaito","答えてあげて","order",["11"]],
      ["kaito","staff","共有フォルダの「見積」にあります（自動回答）","ok"]],
+    [["sanbo","arari","SKU粗利一覧を表で作って","order",["03","02"]],
+     ["arari","sanbo","表ができました。赤字のSKUが3つあります","ok"],
+     ["sanbo","owner","赤字SKUの価格・仕入の見直しをお願いします【要本人判断】","esc"]],
     [["sanbo","arari","SG売れ筋の粗利を見直して","order",["03","02"]],
      ["arari","sanbo","送料見直しで +2.1pt の余地あり","ok"],
      ["sanbo","owner","仕入交渉の材料がそろいました","ok"]],
@@ -279,14 +285,14 @@ const CONFIG = {
      ["shiryo","sanbo","第3回を流用して8割完成","ok"]],
     [["sanbo","trend","主力3カテゴリの定点チェック","order",["03"]],
      ["trend","sanbo","フィギュア系が前週比 +12%","ok"]],
-    [["sanbo","camp","12.12の準備リストを","order",["02","08"]],
-     ["camp","sanbo","残り6週・やること9件","ok"]],
+    [["sanbo","camp","3.3の準備をボードに並べて","order",["02","08"]],
+     ["camp","sanbo","段取りボードを作りました（残り10週・やること9件）","ok"]],
     [["migi","furikaeri","今週の質問をまとめて","order",["11"]],
      ["furikaeri","sanbo","よく出る質問トップ3 → 手本に追加を提案","ok"]],
     [["sanbo","manual","発送手順を1枚にまとめて","order",["06","09"]],
      ["manual","sanbo","下書きできました【仕組み化候補】","ok"]],
-    [["sanbo","book","第4章の構成案を","order",["05","04"]],
-     ["book","sanbo","構成案を3パターン用意","ok"],
+    [["sanbo","book","第4章の章立てをボードに並べて","order",["05","04"]],
+     ["book","sanbo","ボードに構成案を3パターン並べました","ok"],
      ["sanbo","owner","どの案にしますか？【要本人判断】","esc"]],
   ],
 };
