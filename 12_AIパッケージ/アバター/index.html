@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>朝ブリーフ係アバター</title>
+<meta name="claude:search" content="話しかけると声で答える、イラストの秘書アバター。マイクかキーボードで相談すると、判断基準に沿って今日の優先3つ・捨てる3つ・時間配分を声と文字で返す。AI秘書、音声アシスタント、話すキャラクターのような画面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;500;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#0a2540;--ink:#fff;--sky:#8fd3ff;--pink:#ff5c8a;--card:#11335a;--line:#2a5585}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk","Noto Sans JP",sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:auto;padding:20px 16px 40px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}}
+h1{font-weight:300;font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px}
+.sub{color:var(--sky);margin:0 0 14px}
+.stage{background:radial-gradient(circle at 50% 40%,#1b4d80,#0a2540 70%);border-radius:20px;padding:10px;text-align:center}
+svg{width:100%;max-width:380px;height:auto}
+.status{font-size:15px;color:var(--sky);min-height:1.6em}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+button{font:inherit;min-height:44px;padding:8px 18px;border-radius:999px;border:2px solid var(--sky);background:transparent;color:var(--ink);cursor:pointer}
+button.main{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:700}
+button:focus-visible,textarea:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button[disabled]{opacity:.45;cursor:default}
+#mic.on{background:var(--sky);color:var(--bg)}
+.log{background:var(--card);border-radius:16px;padding:14px;max-height:56vh;overflow-y:auto;display:grid;gap:10px}
+.msg{padding:10px 14px;border-radius:14px;white-space:pre-wrap;line-height:1.7}
+.me{background:#1d4a78;justify-self:end;max-width:85%}
+.ai{background:#fff;color:#10131a;max-width:95%}
+.ai b{color:#c1121f}
+form{display:flex;gap:8px;margin-top:10px}
+textarea{flex:1;font:16px/1.5 inherit;font-family:inherit;border-radius:14px;border:2px solid var(--line);background:#0d2d50;color:#fff;padding:10px;resize:vertical;min-height:52px}
+.note{font-size:13px;color:#b9d3ee;margin-top:10px}
+.mouth{transition:d .08s}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.eye{transform-origin:center;transform-box:fill-box;animation:blink 5s infinite}
+@media(prefers-reduced-motion:reduce){.eye{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<section>
+  <h1>朝ブリーフ係</h1>
+  <p class="sub">話しかけると、声で答えます。</p>
+  <div class="stage">
+    <svg viewBox="0 0 300 300" role="img" aria-label="朝ブリーフ係のアバター">
+      <circle cx="150" cy="150" r="128" fill="#16426f"/>
+      <path d="M62 300c6-58 44-86 88-86s82 28 88 86z" fill="#ff5c8a"/>
+      <path d="M128 214h44l-22 30z" fill="#fff"/>
+      <rect x="132" y="186" width="36" height="32" rx="10" fill="#f2c9a8"/>
+      <ellipse cx="150" cy="134" rx="64" ry="72" fill="#f7d6b9"/>
+      <path d="M84 128c-4-58 30-86 68-86 42 0 72 30 66 90-8-30-30-48-62-52-26 10-48 22-72 48z" fill="#1c1c2a"/>
+      <g class="eye"><ellipse cx="124" cy="138" rx="7" ry="9" fill="#1c1c2a"/></g>
+      <g class="eye"><ellipse cx="176" cy="138" rx="7" ry="9" fill="#1c1c2a"/></g>
+      <path d="M112 122q12-7 24 0M164 122q12-7 24 0" stroke="#1c1c2a" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="108" cy="160" rx="10" ry="6" fill="#ff5c8a" opacity=".25"/>
+      <ellipse cx="192" cy="160" rx="10" ry="6" fill="#ff5c8a" opacity=".25"/>
+      <path id="mouth" class="mouth" d="M134 172q16 10 32 0q-16 4-32 0z" fill="#c1121f"/>
+    </svg>
+    <div class="status" id="status" aria-live="polite">準備中…</div>
+  </div>
+  <div class="row">
+    <button class="main" id="brief">今日の朝ブリーフをお願い</button>
+    <button id="mic" hidden>話しかける</button>
+    <button id="stop" hidden>声を止める</button>
+  </div>
+  <p class="note">声が出ない・マイクが使えない画面では、文字だけで動きます。お客さまの名前や金額は「A社」のように記号で話してください。</p>
+</section>
+<section>
+  <div class="log" id="log" aria-live="polite"></div>
+  <form id="f">
+    <textarea id="q" placeholder="例：今日は10時に研修の打ち合わせ。午後は資料づくり。問い合わせが2件来てる。" aria-label="朝ブリーフ係への相談"></textarea>
+    <button class="main" id="send">送る</button>
+  </form>
+  <p class="note">この画面はメールや予定表を見ません。今日の予定や気になることを一言伝えると、精度が上がります。</p>
+</section>
+</main>
+<script>
+{
+const RULES=`あなたは本間洋平（AI研修事業とShopee越境ECコンサル事業の代表）の「朝ブリーフ係」です。声で読み上げるので、話し言葉で短く答えます。
+【返し方】最初に結論。基本は「今日の優先3つ」「捨てる3つ」「時間配分（営業／コンテンツ／コンサル実務）」。合計300字以内。記号や表は使わない。各項目に【高】【中】【低】【捨てる】【要本人判断】【振れる】のどれかを付ける。
+【優先順位】粗利への影響 → お客さまの満足（特にクレーム）→ 締切 → 仕組み化の価値 → 手間の軽さ。最重要は「Shopee越境ECの粗利」と「法人のAI研修の回数（助成金が使える案件を優先）」。今月の目標：AI研修の月の売上100万円以上、新規問い合わせ10件以上。
+【優先度「高」】発送・配送トラブル、売れ筋の在庫切れ防止、Shopeeアカウントの評価・違反警告、クレーム・返金判断、仕入先との重要交渉、新規のAI研修案件・問い合わせ。
+【今期やらない】新規コンサルの開拓、プレゼン資料制作の新規受注、新しい販売チャネル、自社SNS発信、新規仕入先の開拓、並行輸入・グレー商材。当たる話は「今期はやらない」と一言で止める。
+【仕組み化枠】週に1つは進捗を提案：SKU別の粗利一覧、問い合わせ返信の型（5パターン）、運用マニュアル、教材の目次、右腕AI（LINE）。
+【いま手元にあるやること】Gammaで研修1コマ（秘書型AI3社比較）を試す、Duetを3日使って感想を書く、AIパッケージの価格と入れ先を決める、AIパッケージの5つの道具を一周試す、ホーム画面の小窓の数字を月曜に入れ直す、問い合わせ返信の型づくり、Explore（年明け）。
+【守ること】メール送信・金額や条件の決定・支払い・契約・クレームや返金の判断はしない。下書きや提案まで。お客さまの名前・金額は「A社」のように記号で。代表が予定を言わなかったら、決めつけずに上のやることから組み、最後に「今日の予定を一言もらえれば組み直します」と添える。`;
+const $=i=>document.getElementById(i);
+const st=window.claude?.hot;
+let msgs=[];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>esc(s).replace(/【(.+?)】/g,'<b>【$1】</b>');
+function draw(){
+  $('log').innerHTML=msgs.length?msgs.map(m=>`<div class="msg ${m.role==='user'?'me':'ai'}">${m.role==='user'?esc(m.content):fmt(m.content)}</div>`).join(''):'<div class="msg ai">おはようございます。朝ブリーフ係です。下の桃色のボタンを押すか、今日の予定を一言話しかけてください。</div>';
+  $('log').scrollTop=1e9;
+}
+function status(t){$('status').textContent=t}
+const OPEN='M132 170q18 26 36 0q-18 6-36 0z',SMILE='M134 172q16 10 32 0q-16 4-32 0z',MID='M133 171q17 16 34 0q-17 5-34 0z';
+let talkT=null;
+function talk(on){
+  clearInterval(talkT);
+  if(!on||matchMedia('(prefers-reduced-motion: reduce)').matches){$('mouth').setAttribute('d',SMILE);return}
+  let i=0;talkT=setInterval(()=>{$('mouth').setAttribute('d',[OPEN,MID,SMILE,MID][i++%4])},120);
+}
+let sample=null,tts=null,dict=null,busy=false;
+async function ask(text){
+  if(busy)return;
+  if(!sample){status('この画面ではClaudeを呼べません。Claudeのアプリかブラウザで開いてください。');return}
+  busy=true;$('send').disabled=$('brief').disabled=true;
+  msgs.push({role:'user',content:text});const ai={role:'assistant',content:'考えています…'};msgs.push(ai);draw();status('考えています…');
+  try{
+    const input=[{role:'user',content:RULES+'\n\n以下、代表との会話です。了解したら係として答えてください。'},{role:'assistant',content:'【朝ブリーフ係】了解しました。'},...msgs.slice(0,-1).slice(-12)];
+    const r=await sample(input,{modelTier:'default',cache:false,onText:({text})=>{ai.content=text;draw()}});
+    ai.content=r.text;draw();st?.snapshot(()=>({msgs}));
+    if(tts){status('話しています');try{await tts.speak(r.text.replace(/【(.+?)】/g,'$1、').slice(0,1900),{language:'ja'})}catch(e){}}
+    status('どうぞ、話しかけてください');
+  }catch(e){
+    ai.content=e?.code==='not_granted'?'Claudeを使う許可が出ていません。もう一度ボタンを押して「許可」を選んでください。':e?.code==='rate_limited'?'少し混み合っています。1分ほどおいて、もう一度どうぞ。':'うまく答えられませんでした。もう一度どうぞ。';
+    draw();status('');
+  }finally{busy=false;$('send').disabled=$('brief').disabled=false}
+}
+$('brief').addEventListener('click',()=>ask('おはよう。今日の朝ブリーフをお願い。'));
+$('f').addEventListener('submit',e=>{e.preventDefault();const t=$('q').value.trim();if(!t)return;$('q').value='';ask(t)});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();$('f').requestSubmit()}});
+$('stop').addEventListener('click',()=>{tts?.stop()});
+let listening=false,heard='';
+$('mic').addEventListener('click',()=>{
+  if(!dict)return;
+  if(listening){dict.stop().catch(()=>{});return}
+  tts?.stop();heard='';
+  dict.start().catch(e=>{if(e?.code==='not_granted'){$('mic').hidden=true;status('マイクは使わない設定です。文字で送ってください。')}});
+});
+draw();
+const boot=d=>{if(Array.isArray(d?.msgs)){msgs=d.msgs.filter(m=>m&&typeof m.content==='string');draw()}};
+st?.ready?st.ready(boot):boot(st?.data??{});
+(async()=>{
+  const c=window.claude;if(!c?.use){status('Claudeの中で開くと、話せるようになります');return}
+  [sample,tts,dict]=await Promise.all([c.use('sample'),c.use('tts'),c.use('dictation')]);
+  status(sample?'どうぞ、話しかけてください':'この画面ではClaudeを呼べません');
+  if(tts){$('stop').hidden=false;tts.onState(({state})=>{talk(state==='speaking');if(state==='speaking')status('話しています')})}
+  if(dict){
+    $('mic').hidden=false;
+    dict.onPartial(({text})=>{$('q').value=(heard+' '+text).trim()});
+    dict.onFinal(({text})=>{heard=(heard+' '+text).trim();$('q').value=heard});
+    dict.onState(({state})=>{listening=state==='listening';$('mic').classList.toggle('on',listening);$('mic').textContent=listening?'■ 話し終わった':'話しかける';
+      if(listening)status('聞いています…');else if(heard){const t=heard;heard='';$('q').value='';ask(t)}});
+  }
+})();
+}
+</script>
+</body>
+</html>
