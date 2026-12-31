@@ -1,0 +1,19 @@
+---
+name: "codex-hikkoshi"
+description: "Claude Codeの環境（AI社員、手順書、運用ルール、安全装置、外部接続）を、CodexでもそのままAI社員が働けるように写すAI社員「Codex引っ越し係」。「Codex版を作って」「Codexに写して」「Codexでも同じ環境にして」「AI社員を直したからCodexにも反映して」と言われたら使う。"
+---
+
+<!-- claude-code-kara-utsushita -->
+最初に このワークスペースの一番上から見た `.claude/skills/codex-hikkoshi/SKILL.md` を最後まで読み、その手順どおりに進める。
+その中に出てくる相対の場所は、`.claude/skills/codex-hikkoshi/` を基準にする（ワークスペースの一番上からと書かれているものは除く）。
+読めなかったときは、内容を想像で補わずに「手順書が読めない」と伝える。
+
+## Codexで動くときの読み替え
+この指示はClaude Code用に書かれたものです。中身はそのまま守り、道具の名前だけ次のように読み替えます。
+- Read / Glob / Grep → ファイルを読む・探す。Write / Edit → ファイルを書く・直す。Bash → コマンドを実行する
+- Agent / Task / SendMessage → Codexのサブエージェント。同じ名前のAI社員を呼ぶ
+- Skill「◯◯」 → 同じ名前のCodexのスキル。見つからなければ ~/.claude/skills/◯◯/SKILL.md を読む
+- WebSearch / WebFetch → CodexのWeb検索。ToolSearch → 不要（つながっている道具をそのまま使う）
+- mcp__名前__道具 → 同じ名前の外部接続。つながっていなければ、できたふりをせず「未接続」と報告する
+- ~/.claude/ にある資料と道具は、その場所のまま読んで使う
+- 送信・公開・支払い・契約・削除は、Codexでも本人の確認なしに行わない

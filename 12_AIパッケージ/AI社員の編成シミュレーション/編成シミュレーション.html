@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI社員の編成シミュレーション</title>
+<style>
+  :root{color-scheme:light;--ink:#16243a;--sub:#5a6677;--line:#dce1e8;--field:#f3f5f8;--main:#1b64be;--wash:rgba(27,100,190,.1);--warn:#8a4b00;--warnbg:#fff4e0}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#fff;color:var(--ink);font:15px/1.7 "Hiragino Sans","Noto Sans JP","Noto Sans CJK JP","Yu Gothic",Meiryo,sans-serif}
+  main{max-width:1120px;margin:0 auto;padding:28px 24px 56px}
+  header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;border-bottom:2px solid var(--ink);padding-bottom:14px}
+  h1{font-size:20px;line-height:1.4;flex:1 1 320px} h2{font-size:17px;margin-bottom:10px;line-height:1.5} h3{font-size:14px;color:var(--sub);margin:18px 0 4px}
+  button,select{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border:1px solid #c3cbd6;border-radius:6px;background:#fff;color:var(--ink)}
+  button{cursor:pointer} button:hover{background:var(--field)} :focus-visible{outline:3px solid var(--main);outline-offset:2px}
+  section{margin-top:36px}
+  .answer{font-size:clamp(21px,3.2vw,30px);font-weight:700;line-height:1.5;word-break:auto-phrase} .answer+p{color:var(--sub);margin-top:8px;max-width:46em}
+  .warn{margin-top:14px;padding:10px 14px;background:var(--warnbg);color:var(--warn);border-radius:6px;font-size:14px}
+  .two{display:grid;grid-template-columns:minmax(280px,1fr) minmax(0,1.5fr);gap:40px}
+  .want{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);line-height:1.45}
+  .want small{display:block;color:var(--sub);font-size:12px} .add{display:flex;gap:8px;margin-top:12px} .add select{flex:1;min-width:0}
+  .p{display:grid;grid-template-columns:5.5em 1fr;gap:4px 14px;padding:9px 0;border-bottom:1px solid var(--line)} .p b{font-size:16px} .p span{color:var(--sub);font-size:14px;display:block}
+  .scroll{overflow-x:auto} table{border-collapse:collapse;width:100%} th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:14px} th{font-size:13px;color:var(--sub)}
+  tr.best td{background:var(--wash)} tr.best td:first-child{font-weight:700} td:first-child{min-width:8em}
+  ul{padding-left:1.4em} li{margin:6px 0;max-width:46em}
+  footer{margin-top:36px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}
+  @media(max-width:800px){.two{grid-template-columns:minmax(0,1fr);gap:28px}main{padding:18px 16px 40px} table{min-width:620px}}
+  @media print{@page{size:A4;margin:12mm} body{font-size:11px} main{padding:0} button,.add{display:none!important} select{border:0;appearance:none;min-height:0;font-size:11px} section{margin-top:16px} .p,tr,li{break-inside:avoid} .answer{font-size:19px} .p{padding:4px 0} th,td{font-size:10.5px;padding:4px 6px} table{min-width:0}}
+</style>
+</head>
+<body><main id="m"></main>
+<script id="data" type="application/json">{}</script>
+<script id="roster" type="application/json">{}</script>
+<script>
+/*選び方ここから：この区間だけが選び方の正本。仕組み/つくる.mjs もここを読み取って使う*/
+const 重み = {"いちばん困っている":3, "できれば任せたい":2, "いつかやりたい":1};
+function 編成(d, 名簿){
+  const 人 = Object.fromEntries(名簿["社員"].map(s => [s["番号"], s])), 共通 = 名簿["共通"];
+  const 担当 = 種 => 名簿["社員"].find(s => s["主"].includes(種));
+  const 望 = d["やりたいこと"].filter(w => 重み[w["強さ"]]).map(w => ({...w, 重:重み[w["強さ"]], 主:担当(w["種類"]), 助:名簿["社員"].filter(s => s["助"].includes(w["種類"]))}));
+  const 理由 = new Map(), 足す = (s, r) => { const k = s["番号"]; if(!理由.has(k)) 理由.set(k, []); if(!理由.get(k).includes(r)) 理由.get(k).push(r); };
+  共通.forEach(k => 人[k] && 足す(人[k], "どの編成にも入る土台"));
+  const 順 = [...望].sort((a,b) => b.重 - a.重);
+  for(const w of 順){ if(!w.主) continue; 足す(w.主, w["名前"]); if(w.重 === 3) w.助.forEach(s => 足す(s, w["名前"] + "の手伝い")); }
+  for(const k of [...理由.keys()]){ const t = 人[k]["一緒に入れる"]; if(t && 人[t]) 足す(人[t], 人[k]["名"] + "と二人一組"); }
+  // 最初の1か月は、強い望みから順に担当3人まで。二人一組は一緒に始める
+  const 初 = new Set(共通);
+  let 数 = 0; for(const w of 順){ if(!w.主 || w.重 === 1 || 数 >= 3) continue; if(!初.has(w.主["番号"])){ 初.add(w.主["番号"]); 数++; const t = w.主["一緒に入れる"]; if(t) 初.add(t); } }
+  const 全員 = [...理由].map(([k,r]) => ({...人[k], 理由:r, 最初:初.has(k), 土台:共通.includes(k)}));
+  const 担える = 望.filter(w => w.主), 計 = 担える.reduce((a,w) => a + w.重, 0);
+  const 比べ = Object.entries(名簿["パッケージ"] || {}).map(([名, 員]) => {
+    const 中 = new Set([...共通, ...員]), 入 = 担える.filter(w => 中.has(w.主["番号"])), 漏 = 担える.filter(w => !中.has(w.主["番号"]));
+    return {名, 人数:中.size, 点:入.reduce((a,w) => a + w.重, 0), 率:計 ? 入.reduce((a,w) => a + w.重, 0) / 計 : 0, 入:入.map(w => w["名前"]), 漏:漏.map(w => w["名前"]),
+      足す人:[...new Set(漏.map(w => w.主["名"]))], 余る人:員.filter(k => !理由.has(k)).map(k => 人[k]["名"])};
+  }).sort((a,b) => b.点 - a.点 || a.余る人.length - b.余る人.length);
+  const 一番 = 比べ[0] && 比べ[0].点 > 0 ? 比べ[0] : null;
+  const 判定 = !担える.length ? "聞き取り不足" : !一番 || 一番.率 < .3 ? "個別に組む" : 一番.率 >= .8 ? "そのまま合う" : 一番.率 >= .5 ? "入れ替えれば合う" : "一つでは足りない";
+  return {望, 全員, 比べ, 一番, 判定, いない:望.filter(w => !w.主).map(w => w["名前"])};
+}
+/*選び方ここまで*/
+</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent), N = JSON.parse(document.getElementById("roster").textContent), m = document.getElementById("m");
+const e = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const 種類 = N["社員"] ? [...new Set(N["社員"].flatMap(s => s["主"]))] : [];
+const 文 = {"そのまま合う":r=>`「${r.一番.名}」の組み合わせが、ほぼそのまま合います`, "入れ替えれば合う":r=>`「${r.一番.名}」を土台に、メンバーを入れ替えると合います`, "一つでは足りない":r=>`望みが広いので、「${r.一番.名}」から始めて順に広げます`, "個別に組む":()=>"決まった組み合わせでは合わないので、個別に組みます", "聞き取り不足":()=>"やりたいことを、もう少し聞かせてください"};
+function 人(s){ return `<div class="p"><b>${e(s["名"])}</b><div>${e(s["役割"])}<span>${s.理由.map(e).join("、")}</span>${s["準備"] ? `<span>準備：${e(s["準備"])}</span>` : ""}</div></div>`; }
+function 描く(){
+  const r = 編成(D, N), 初 = r.全員.filter(s => s.最初 && !s.土台), 次 = r.全員.filter(s => !s.最初 && !s.土台), 台 = r.全員.filter(s => s.土台), 線 = r.全員.filter(s => s["人が持つこと"]);
+  m.innerHTML = `<header><h1>${e(D["会社"])}さま　AI社員の編成案</h1><button onclick="print()">印刷する</button></header>
+  <section><p class="answer">${e(文[r.判定](r))}</p><p>やりたいこと${r.望.length}件に対して、AI社員は合わせて${r.全員.length}名。最初の1か月は${初.length + 台.length}名で始めます。</p>
+  ${r.いない.length ? `<p class="warn">今のAI社員では担当がいない仕事：${r.いない.map(e).join("、")}。新しく作るか、別の方法を考えます。</p>` : ""}</section>
+  <section class="two"><div><h2>やりたいこと</h2>${D["やりたいこと"].map((w,i) => `<div class="want"><label for="w${i}">${e(w["名前"])}<small>${e(w["種類"])}</small></label><select id="w${i}" data-i="${i}">${[...Object.keys(重み),"外す"].map(k => `<option${k === w["強さ"] ? " selected" : ""}>${k}</option>`).join("")}</select></div>`).join("")}
+  <div class="add"><select id="n" aria-label="足したい仕事">${種類.map(t => `<option>${e(t)}</option>`).join("")}</select><button id="a">足す</button></div></div>
+  <div><h2>AI社員の顔ぶれ</h2><h3>最初の1か月</h3>${初.map(人).join("") || "<p>まだ決まっていません</p>"}${次.length ? `<h3>慣れてから足す</h3>${次.map(人).join("")}` : ""}<h3>土台（いつも一緒に働く）</h3>${台.map(人).join("")}</div></section>
+  ${r.一番 ? `<section><h2>用意してある組み合わせとの比べ</h2><div class="scroll"><table><tr><th>組み合わせ</th><th>任せられること</th><th>足りないこと</th><th>足すとよい社員</th><th>今回は出番のない社員</th></tr>${r.比べ.filter(p => p.点).slice(0,3).map((p,i) => `<tr${i || r.判定 === "個別に組む" ? "" : ' class="best"'}><td>${e(p.名)}（${p.人数}名）</td>${[p.入,p.漏,p.足す人,p.余る人].map(x => `<td>${x.map(e).join("、") || "なし"}</td>`).join("")}</tr>`).join("")}</table></div></section>` : ""}
+  <section><h2>人が持ち続けること</h2><ul>${線.map(s => `<li>${e(s["役割"])}：${e(s["人が持つこと"])}</li>`).join("")}${(D["人が持つ仕事"] || []).map(t => `<li>${e(t)}</li>`).join("")}</ul></section>
+  ${(D["仮置き"] || []).length ? `<section><h2>仮に置いたこと</h2><ul>${D["仮置き"].map(t => `<li>${e(t)}</li>`).join("")}</ul></section>` : ""}
+  <footer>${e(D["作成日"])} 作成。編成の案であり、成果を約束するものではありません。最終的な顔ぶれは打ち合わせで決めます。</footer>`;
+}
+m.addEventListener("change", ev => { const i = ev.target.dataset.i; if(i == null) return; if(ev.target.value === "外す") D["やりたいこと"].splice(i, 1); else D["やりたいこと"][i]["強さ"] = ev.target.value; 描く(); document.getElementById("w" + i)?.focus(); });
+m.addEventListener("click", ev => { if(ev.target.id !== "a") return; const t = document.getElementById("n").value; if(!D["やりたいこと"].some(w => w["種類"] === t)) D["やりたいこと"].push({"名前":t, "種類":t, "強さ":"できれば任せたい"}); 描く(); document.getElementById("a").focus(); });
+if(N["社員"]) 描く(); else m.textContent = "これはひな形です。AI社員「編成係」に頼むと、お客さま版ができます。";
+</script></body></html>
