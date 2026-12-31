@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI導入シミュレーション</title>
+<style>
+  :root{color-scheme:light;--ink:#16243a;--sub:#5a6677;--line:#dce1e8;--paper:#fff;--field:#f3f5f8;--main:#1b64be;--wash:rgba(27,100,190,.1);--mute:#8792a2;--warn:#8a4b00;--warnbg:#fff4e0}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);font:15px/1.7 "Hiragino Sans","Noto Sans JP","Noto Sans CJK JP","Yu Gothic",Meiryo,sans-serif}
+  main{max-width:1120px;margin:0 auto;padding:28px 24px 56px}
+  header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;border-bottom:2px solid var(--ink);padding-bottom:14px}
+  h1{font-size:20px;line-height:1.4;flex:1 1 320px}
+  h2{font-size:17px;margin-bottom:10px;line-height:1.5}
+  .mihon{background:var(--warnbg);color:var(--warn);font-weight:700;font-size:13px;padding:3px 10px;border-radius:4px}
+  button{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border:1px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink);cursor:pointer}
+  button:hover{background:var(--field)} button.main{background:var(--ink);color:#fff} button.main:hover{background:#2a3d5c}
+  :focus-visible{outline:3px solid var(--main);outline-offset:2px}
+  section{margin-top:36px}
+  .answer{font-size:clamp(22px,3.4vw,32px);font-weight:700;line-height:1.5;text-wrap:pretty;word-break:auto-phrase}
+  .answer + p{color:var(--sub);margin-top:8px;max-width:46em}
+  .check{margin-top:14px;padding:10px 14px;background:var(--field);border-radius:6px;font-size:14px}
+  .check.warn{background:var(--warnbg);color:var(--warn)}
+  .two{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:36px}
+  .chart{position:relative} svg{display:block;width:100%;height:auto;overflow:visible} svg text{font-size:13px;fill:var(--sub)} svg .strong{fill:var(--ink);font-weight:700}
+  .tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:#fff;font-size:13px;line-height:1.6;padding:8px 12px;border-radius:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .cond label{display:grid;grid-template-columns:1fr 130px;gap:10px;align-items:center;padding:5px 0;font-size:14px;line-height:1.45}
+  .cond small{display:block;color:var(--sub);font-size:12px}
+  input,select{font:inherit;font-size:15px;color:var(--ink);width:100%;min-height:38px;border:1px solid #c3cbd6;border-radius:5px;background:#fff;padding:4px 8px}
+  input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%} th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+  th{font-size:13px;color:var(--sub);font-weight:600;line-height:1.4} td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .sc td.std,.sc th.std{background:var(--wash);color:var(--ink);font-weight:700}
+  .sc td:first-child{min-width:7.5em} .tasks{min-width:1060px} .tasks td:first-child{min-width:215px} .tasks select{min-width:9.2em;font-size:14px;padding:4px} .tasks td{padding:5px 6px} .tasks .num{width:64px} .tasks th{white-space:normal} .tasks th.n:nth-child(4),.tasks th.n:nth-child(5){min-width:76px}
+  .del{min-width:40px;padding:0 8px;border-color:var(--line)}
+  .add{margin-top:12px}
+  ul,ol{padding-left:1.5em} li{margin:6px 0;max-width:46em}
+  .half{display:grid;grid-template-columns:1fr 1fr;gap:36px}
+  .note{font-size:14px;color:var(--sub)} .note b{color:var(--ink)}
+  details{margin-top:12px;font-size:14px} summary{cursor:pointer;padding:6px 0}
+  footer{margin-top:36px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}
+  [hidden]{display:none!important}
+  @media(max-width:800px){.two,.half{grid-template-columns:minmax(0,1fr);gap:28px}main{padding:18px 16px 40px} th,td{padding:7px 5px;font-size:13px} th.n{white-space:normal} .sc td:first-child{min-width:6.5em}}
+  @media print{
+    @page{size:A4;margin:12mm} body{font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact} main{padding:0;max-width:none}
+    button,.del,.add,details,.tip,.noprint{display:none!important} section{margin-top:16px;break-inside:avoid} .answer{font-size:20px}
+    input,select{border:0;padding:0;min-height:0;font-size:11px;appearance:none;background:none} .tasks{min-width:0} .tasks td:first-child{min-width:0;width:24%} .tasks select{min-width:0;font-size:9px} .tasks input{font-size:9.5px} .tasks .num{width:40px} .tasks td{padding:3px} .cond small{font-size:9px} th,.check{font-size:10.5px} .tasks td,th,td{padding:3px 5px} .cond label{font-size:11px;padding:2px 0;grid-template-columns:1fr 80px}
+    .two{grid-template-columns:1.7fr 1fr;gap:20px} .half{grid-template-columns:1fr 1fr;gap:20px} h1{font-size:16px} h2{font-size:13px} .note,li{font-size:10.5px}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title"></h1>
+    <span class="mihon" id="mihon" hidden>見本：架空の会社の数字です</span>
+    <button id="copy">入力した数字をコピー</button>
+    <button class="main" id="print">印刷・PDFにする</button>
+  </header>
+
+  <section aria-live="polite">
+    <p class="answer" id="answer"></p>
+    <p id="answer2"></p>
+    <p class="check" id="check"></p>
+  </section>
+
+  <section class="two">
+    <div>
+      <h2>1年間の差し引き（効果の合計 − 費用の合計）</h2>
+      <div class="chart" id="chart"></div>
+      <details><summary>グラフの数字を表で見る</summary><div class="scroll"><table id="months"></table></div></details>
+    </div>
+    <div class="cond" id="cond"><h2>会社と費用の条件</h2></div>
+  </section>
+
+  <section>
+    <h2>3つの見立て</h2>
+    <div class="scroll"><table class="sc" id="scen"></table></div>
+  </section>
+
+  <section>
+    <h2>AIに手伝わせる仕事</h2>
+    <div class="scroll"><table class="tasks" id="tasks"></table></div>
+    <button class="add" id="add">仕事を1行足す</button>
+  </section>
+
+  <section class="half">
+    <div><h2>始める順番の案</h2><ol id="first"></ol></div>
+    <div><h2>人が持ち続ける仕事</h2><ul id="human"></ul></div>
+  </section>
+
+  <section class="note">
+    <h2>この数字の前提</h2>
+    <ul id="notes"></ul>
+  </section>
+  <footer id="foot"></footer>
+</main>
+
+<script id="data" type="application/json">
+{
+  "会社": "A社", "見本": true, "作成日": "2026-12-31",
+  "AIを使う人数": 8, "1時間あたりの人件費": 2500,
+  "導入費": 500000, "研修費": 0, "1人あたり月額利用料": 4000, "立ち上げにかかる1人の時間": 10,
+  "仕事": [
+    {"名前":"見積・提案の文章づくり","種類":"文章づくり","人数":4,"月の時間":20,"間違えたとき":"直せばすむ","空いた時間":"別の仕事に回す"},
+    {"名前":"問い合わせメールの返信","種類":"問い合わせ返信","人数":3,"月の時間":40,"間違えたとき":"困る","空いた時間":"残業・外注が減る"},
+    {"名前":"会議の議事録","種類":"議事録・要約","人数":6,"月の時間":5,"間違えたとき":"直せばすむ","空いた時間":"別の仕事に回す"},
+    {"名前":"受注内容の転記と集計","種類":"転記・集計","人数":3,"月の時間":30,"間違えたとき":"困る","空いた時間":"残業・外注が減る"},
+    {"名前":"社内向けの資料づくり","種類":"資料づくり","人数":3,"月の時間":15,"間違えたとき":"直せばすむ","空いた時間":"別の仕事に回す"},
+    {"名前":"値引きと契約の判断","種類":"判断・対面","人数":1,"月の時間":20,"間違えたとき":"困る","空いた時間":"別の仕事に回す"}
+  ],
+  "仮置き": ["この会社は実在しません。人数・時間・人件費はすべて見本の数字です"]
+}
+</script>
+
+<script>
+/*計算ここから：この区間だけが計算式の正本。仕組み/つくる.mjs もここを読み取って使う*/
+const 種類表 = {
+  "文章づくり":     {減:40, 係:"文書係",   根拠:"研究"},
+  "問い合わせ返信": {減:15, 係:"返信係",   根拠:"研究"},
+  "議事録・要約":   {減:30, 係:"議事録係", 根拠:"仮置き"},
+  "資料づくり":     {減:30, 係:"資料係",   根拠:"仮置き"},
+  "転記・集計":     {減:30, 係:"集計係",   根拠:"仮置き"},
+  "調べもの":       {減:25, 係:"調査係",   根拠:"仮置き"},
+  "判断・対面":     {減:0,  係:"",         根拠:"人が持つ"}
+};
+const 見立て表 = [
+  {名:"控えめ",           効き目:0.5, 定着:0.5},
+  {名:"標準",             効き目:1.0, 定着:0.7},
+  {名:"うまくいった場合", 効き目:1.2, 定着:0.9}
+];
+const 慣れ = [0, 0.5];            // 1か月目は効果なし、2か月目は半分、3か月目から全部
+const 月の労働時間 = 160, 調査の平均 = 5.4, 盛りすぎ線 = 10, 最長 = 36;
+const 数 = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+
+function 計算(d){
+  const 人 = 数(d["AIを使う人数"]), 時給 = 数(d["1時間あたりの人件費"]);
+  const 月額 = 人 * 数(d["1人あたり月額利用料"]);
+  const 社内手間 = 人 * 数(d["立ち上げにかかる1人の時間"]) * 時給;
+  const 初期 = 数(d["導入費"]) + 数(d["研修費"]) + 社内手間;
+  const 仕事 = d["仕事"].map(t => {
+    const s = 種類表[t["種類"]] || 種類表["判断・対面"];
+    const 減 = t["種類"] === "判断・対面" ? 0 : Math.min(90, t["減る割合"] == null || t["減る割合"] === "" ? s.減 : 数(t["減る割合"]));
+    return {...t, 減, 係:s.係, 今:数(t["人数"]) * 数(t["月の時間"])};
+  });
+  const 見立て = 見立て表.map(m => {
+    const 各 = 仕事.map(t => t.今 * Math.min(.9, t.減 / 100 * m.効き目) * m.定着);
+    const 時間 = 各.reduce((a,b) => a + b, 0);
+    const 現金時間 = 各.reduce((a,b,i) => a + (仕事[i]["空いた時間"] === "残業・外注が減る" ? b : 0), 0);
+    const たどる = 額 => { const a = [-初期]; for(let k = 1; k <= 最長; k++) a.push(a[k-1] + 額 * (慣れ[k-1] ?? 1) - 月額); return a; };
+    const 累計 = たどる(時間 * 時給), 現金累計 = たどる(現金時間 * 時給);
+    // 途中で一度だけ0を超えて終わりではなく、その後も黒字のままの最初の月を「元が取れる月」とする
+    const 回収 = a => { const i = a.findIndex((v,k) => k > 0 && v >= 0 && a.slice(k).every(x => x >= 0)); return i < 0 ? null : i; };
+    return {名:m.名, 効き目:m.効き目, 定着:m.定着, 各, 時間, 効果:時間*時給, 現金:現金時間*時給, 差引:時間*時給-月額, 累計, 回収月:回収(累計), 現金回収月:回収(現金累計), 一年:累計[12], 現金一年:現金累計[12]};
+  });
+  const 割合 = 人 ? Math.round(見立て[1].時間 / (人 * 月の労働時間) * 100 * 10) / 10 : 0;
+  const 最多 = Math.max(0, ...仕事.map(t => 数(t["人数"])));
+  const 点検 = !人 || !仕事.some(t => t.今) ? "未入力" : 最多 > 人 ? "人数" : 割合 > 盛りすぎ線 ? "盛りすぎ" : 割合 > 調査の平均 ? "大きめ" : "範囲内";
+  const 標 = 見立て[1], 控 = 見立て[0];
+  const 判定 = 点検 === "未入力" || 点検 === "人数" ? "数字の見直し" : 標.回収月 == null || 標.回収月 > 24 ? "今は見送り" : 標.回収月 > 12 || 点検 === "盛りすぎ" ? "小さく試す" : 控.回収月 == null ? "条件つきで導入" : "導入を提案";
+  const 順 = 仕事.map((t,i) => ({...t, 空く:標.各[i]})).filter(t => t.空く > 0)
+    .sort((a,b) => (a["間違えたとき"] === "困る") - (b["間違えたとき"] === "困る") || b.空く - a.空く);
+  return {初期, 社内手間, 月額, 仕事, 見立て, 割合, 点検, 判定, 順};
+}
+/*計算ここまで*/
+
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const 円 = n => { const r = Math.round(n/1000)/10; if(!r) return "0円"; return (r < 0 ? "−" : "") + Math.abs(r).toLocaleString("ja-JP") + "万円"; };
+const 時 = n => (n < 10 ? Math.round(n*10)/10 : Math.round(n)).toLocaleString("ja-JP") + "時間";
+const 月 = m => m == null ? "3年以内には取れない" : m + "か月目";
+
+const 条件 = [
+  ["AIを使う人数","人",1],["1時間あたりの人件費","円。給与に会社負担の保険料などを足した額",100],
+  ["導入費","円",10000],["研修費","円",10000],["1人あたり月額利用料","円",100],["立ち上げにかかる1人の時間","時間。習う・試すための社内の手間",1]];
+条件.forEach(([k,u,st]) => {
+  const l = document.createElement("label");
+  l.innerHTML = `<span>${k}<small>${u}</small></span><input type="number" min="0" step="${st}" value="${数(D[k])}">`;
+  l.querySelector("input").oninput = e => { D[k] = 数(e.target.value); draw(); };
+  $("cond").append(l);
+});
+
+const opt = (list, v) => list.map(x => `<option${x === v ? " selected" : ""}>${esc(x)}</option>`).join("");
+function rows(){
+  $("tasks").innerHTML = `<thead><tr><th>仕事</th><th>種類</th><th class="n">人数</th><th class="n">1人の月の時間</th><th class="n">減る割合（%）</th><th>間違えたとき</th><th>空いた時間</th><th class="n">空く時間／月</th><th class="noprint"><span hidden>消す</span></th></tr></thead><tbody>` +
+    D["仕事"].map((t,i) => { const h = t["種類"] === "判断・対面", n = esc(t["名前"]) || "この仕事";
+      return `<tr data-i="${i}"><td><input aria-label="仕事の名前" data-k="名前" value="${esc(t["名前"])}"></td>
+      <td><select aria-label="${n}の種類" data-k="種類">${opt(Object.keys(種類表), t["種類"])}</select></td>
+      <td class="num"><input aria-label="${n}の人数" type="number" min="0" data-k="人数" value="${数(t["人数"])}"></td>
+      <td class="num"><input aria-label="${n}の1人の月の時間" type="number" min="0" data-k="月の時間" value="${数(t["月の時間"])}"></td>
+      <td class="num"><input aria-label="${n}の減る割合" type="number" min="0" max="90" data-k="減る割合" ${h ? "disabled" : ""} value="${h ? 0 : 数(t["減る割合"] ?? 種類表[t["種類"]]?.減)}"></td>
+      <td><select aria-label="${n}を間違えたとき" data-k="間違えたとき">${opt(["直せばすむ","困る"], t["間違えたとき"])}</select></td>
+      <td><select aria-label="${n}で空いた時間" data-k="空いた時間">${opt(["別の仕事に回す","残業・外注が減る"], t["空いた時間"])}</select></td>
+      <td class="n" data-out></td><td class="noprint"><button class="del" aria-label="${n}を消す">×</button></td></tr>`; }).join("") + "</tbody>";
+}
+$("tasks").addEventListener("input", e => {
+  const k = e.target.dataset.k; if(!k) return;
+  const t = D["仕事"][e.target.closest("tr").dataset.i];
+  t[k] = e.target.type === "number" ? 数(e.target.value) : e.target.value;
+  if(k === "種類"){ delete t["減る割合"]; rows(); $("tasks").querySelector(`tr[data-i="${D["仕事"].indexOf(t)}"] [data-k="種類"]`).focus(); }
+  draw();
+});
+$("tasks").addEventListener("click", e => { if(e.target.matches(".del")){ D["仕事"].splice(e.target.closest("tr").dataset.i,1); rows(); draw(); } });
+$("add").onclick = () => { D["仕事"].push({"名前":"","種類":"文章づくり","人数":1,"月の時間":10,"間違えたとき":"直せばすむ","空いた時間":"別の仕事に回す"}); rows(); draw(); $("tasks").querySelector("tbody tr:last-child input").focus(); };
+$("print").onclick = () => window.print();
+$("copy").onclick = async () => {
+  const s = JSON.stringify(D, null, 1); let ok = true;
+  try { await navigator.clipboard.writeText(s); }
+  catch { const a = document.createElement("textarea"); a.value = s; document.body.append(a); a.select(); ok = document.execCommand("copy"); a.remove(); }
+  $("copy").textContent = ok ? "コピーしました" : "コピーできませんでした"; setTimeout(() => $("copy").textContent = "入力した数字をコピー", 2000);
+};
+
+function chart(r){
+  const W = Math.max(330, Math.min(640, $("chart").clientWidth || 640)), H = 330, L = 70, R = 122, T = 14, B = 34, s = r.見立て.map(m => m.累計.slice(0,13));
+  const all = [0, ...s.flat()], lo0 = Math.min(...all), hi0 = Math.max(...all), raw = (hi0 - lo0 || 1e5) / 5, p = 10 ** Math.floor(Math.log10(raw));
+  const step = [1,2,5,10].map(x => x*p).find(x => x >= raw), lo = Math.floor(lo0/step)*step, hi = Math.max(step, Math.ceil(hi0/step)*step);
+  const x = k => L + k*(W-L-R)/12, y = v => T + (hi-v)*(H-T-B)/(hi-lo), path = a => a.map((v,k) => (k ? "L" : "M") + x(k).toFixed(1) + " " + y(v).toFixed(1)).join("");
+  let g = ""; for(let v = lo; v <= hi + step/2; v += step) g += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${Math.abs(v) < step/2 ? "#16243a" : "#e4e8ee"}"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${円(Math.round(v))}</text>`;
+  for(const k of [0,3,6,9,12]) g += `<text x="${x(k)}" y="${H-10}" text-anchor="middle">${k ? k + "か月" : "開始"}</text>`;
+  const ends = s.map((a,i) => ({i, y:y(a[12])})).sort((a,b) => a.y - b.y); ends.forEach((e,j) => { e.t = j ? Math.max(e.y, ends[j-1].t + 17) : e.y; });
+  const over = ends[2].t - (H-B+4); if(over > 0) ends.forEach(e => e.t -= over);
+  const color = i => i === 1 ? "var(--main)" : "var(--mute)";
+  g += `<path d="${path(s[2])}${path([...s[0]]).replace("M","L").split("L").filter(Boolean).reverse().map(q => "L"+q).join("")}Z" fill="var(--wash)"/>`;
+  [0,2,1].forEach(i => g += `<path d="${path(s[i])}" fill="none" stroke="${color(i)}" stroke-width="${i === 1 ? 3 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`);
+  ends.forEach(e => g += `<circle cx="${x(12)}" cy="${e.y}" r="4.5" fill="${color(e.i)}" stroke="#fff" stroke-width="2"/><path d="M${x(12)+6} ${e.y}L${x(12)+12} ${e.t}" stroke="#c3cbd6"/><text class="${e.i === 1 ? "strong" : ""}" x="${x(12)+15}" y="${e.t+4}">${r.見立て[e.i].名}</text>`);
+  $("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="12か月の差し引き。1年後は、控えめ${円(s[0][12])}、標準${円(s[1][12])}、うまくいった場合${円(s[2][12])}">${g}<line id="cur" y1="${T}" y2="${H-B}" stroke="#5a6677" visibility="hidden"/><rect x="${L}" y="0" width="${W-L-R}" height="${H}" fill="transparent"/></svg><div class="tip" hidden></div>`;
+  const svg = $("chart").firstChild, tip = $("chart").lastChild, cur = svg.querySelector("#cur");
+  svg.onpointermove = e => { const b = svg.getBoundingClientRect(), k = Math.max(0, Math.min(12, Math.round(((e.clientX-b.left)*W/b.width - L)/(W-L-R)*12)));
+    cur.setAttribute("x1", x(k)); cur.setAttribute("x2", x(k)); cur.setAttribute("visibility","visible"); tip.hidden = false;
+    tip.innerHTML = `<b>${k ? k + "か月目" : "開始時"}</b><br>` + [2,1,0].map(i => r.見立て[i].名 + "　" + 円(s[i][k])).join("<br>");
+    const px = x(k)*b.width/W; tip.style.left = (px + 14 + tip.offsetWidth > b.width ? Math.max(0, px - 14 - tip.offsetWidth) : px + 14) + "px"; };
+  svg.onpointerleave = () => { tip.hidden = true; cur.setAttribute("visibility","hidden"); };
+  $("months").innerHTML = `<thead><tr><th>月</th>${r.見立て.map(m => `<th class="n">${m.名}</th>`).join("")}</tr></thead><tbody>` + s[0].map((_,k) => `<tr><td>${k ? k + "か月目" : "開始時"}</td>${s.map(a => `<td class="n">${円(a[k])}</td>`).join("")}</tr>`).join("") + "</tbody>";
+}
+
+function draw(){
+  const r = 計算(D), [控,標] = r.見立て, 社 = D["会社"] || "お客さま";
+  document.title = 社 + "｜AI導入シミュレーション";
+  $("title").textContent = 社 + "さまのAI導入シミュレーション"; $("mihon").hidden = !D["見本"];
+  $("answer").textContent = {
+    "数字の見直し": r.点検 === "人数" ? "人数が合っていません。「AIを使う人数」を見直してください。" : "人数と仕事の時間を入れると、結果が出ます。",
+    "今は見送り": `今の条件では、${標.回収月 == null ? "3年以内に元が取れません" : "元が取れるのは" + 標.回収月 + "か月目です"}。全社導入は急がない方がよさそうです。`,
+    "小さく試す": 標.回収月 > 12 ? `月${時(標.時間)}が空き、元が取れるのは${標.回収月}か月目。まず1つの仕事で試すのがよさそうです。` : `計算上は${標.回収月}か月目に元が取れますが、見込みが大きすぎます。まず1つの仕事で測りましょう。`
+  }[r.判定] || `月${時(標.時間)}が空き、${標.回収月}か月目に元が取れる見込みです。`;
+  $("answer2").textContent = r.判定 === "数字の見直し" ? "" : `「標準」の見立てです。控えめに見た場合、元が取れるのは${控.回収月 == null ? "3年より先になります" : 控.回収月 + "か月目です"}。残業代や外注費など、実際に支払いが減る分だけで数えると、標準で${標.現金回収月 == null ? "3年以内には元が取れません" : 標.現金回収月 + "か月目です"}。`;
+  $("check").hidden = r.点検 === "未入力";
+  $("check").className = "check" + (r.点検 === "範囲内" ? "" : " warn");
+  const w = r.割合.toFixed(1);
+  $("check").textContent = "見込みの点検：" + ({
+    "人数": "仕事の人数が「AIを使う人数」より多くなっています。",
+    "範囲内": `空く時間は、使う人の仕事時間の${w}%。米国の働く人への調査の平均（${調査の平均}%）以内に収まっています。`,
+    "大きめ": `空く時間は、使う人の仕事時間の${w}%。米国の働く人への調査の平均（${調査の平均}%）より大きめです。時間の数字に根拠があるか確かめてください。`,
+    "盛りすぎ": `空く時間は、使う人の仕事時間の${w}%。米国の働く人への調査の平均（${調査の平均}%）を大きく超えています。試して測るまで、提案には使わないでください。`}[r.点検] || "");
+  chart(r);
+  const row = (n, f) => `<tr><td>${n}</td>${r.見立て.map((m,i) => `<td class="n${i === 1 ? " std" : ""}">${f(m)}</td>`).join("")}</tr>`;
+  $("scen").innerHTML = `<thead><tr><th></th>${r.見立て.map((m,i) => `<th class="n${i === 1 ? " std" : ""}">${m.名}</th>`).join("")}</tr></thead><tbody>` +
+    row("使い続ける人の割合", m => Math.round(m.定着*100) + "%") + row("減る割合の効き目", m => m.効き目 + "倍") + row("毎月空く時間", m => 時(m.時間)) + row("空いた時間の価値／月", m => 円(m.効果)) + row("うち、実際に支払いが減る分", m => 円(m.現金)) +
+    row("毎月の利用料", () => 円(r.月額)) + row("始めるときの費用", () => 円(r.初期)) + row("1年後の差し引き", m => 円(m.一年)) + row("元が取れる時期", m => 月(m.回収月)) + "</tbody>";
+  $("tasks").querySelectorAll("[data-out]").forEach((c,i) => c.textContent = r.仕事[i].減 ? 時(標.各[i]) : "人が持つ");
+  $("first").innerHTML = r.順.slice(0,3).map(t => `<li><b>${esc(t["名前"]) || "（名前なし）"}</b>（${t.係}）：月${時(t.空く)}。${t["間違えたとき"] === "困る" ? "AIは下書きまで。出す前に必ず人が確かめます。" : "間違えても直せるので、練習に向いています。"}</li>`).join("") || "<li>AIに任せる仕事がまだありません。</li>";
+  $("human").innerHTML = r.仕事.filter(t => t["種類"] === "判断・対面").map(t => `<li><b>${esc(t["名前"])}</b></li>`).join("") + "<li>お金・契約・クレームの最終判断</li><li>AIが作ったものを社外へ出す前の確認</li>";
+  $("notes").innerHTML = [
+    "これは<b>見込みの計算で、効果を約束するものではありません</b>。始めて1か月後に実際の時間を測り、計算し直します。",
+    `「空いた時間の価値」は時間を人件費に置き換えた金額です。<b>そのまま利益や現金が増えるわけではありません</b>。`,
+    `始めるときの費用${円(r.初期)}には、社内の手間${円(r.社内手間)}を含みます。1か月目は効果なし、2か月目は半分、3か月目から全部で計算しています。`,
+    "減る割合は、文章づくり40%（Noy・Zhang、2023年、Science誌の実験）と問い合わせ返信15%（Brynjolfssonらの顧客対応の研究を目安に設定）以外は、当社の仮の数字です。",
+    "点検に使った5.4%は、米セントルイス連邦準備銀行の調査（2024年11月、AIを使う人の自己申告）の平均です。",
+    "助成金は計算に入れていません。使えるかどうかは、労働局または社会保険労務士への確認が必要です。",
+    "金額の税込・税別は、正式なお見積もりでご確認ください。",
+    ...(D["仮置き"] || []).map(s => "<b>仮の数字：</b>" + esc(s))].map(s => `<li>${s}</li>`).join("");
+  $("foot").textContent = `作成日 ${D["作成日"] || ""}　株式会社MyUniBith`;
+}
+rows(); draw();
+let 幅 = innerWidth; addEventListener("resize", () => { if(innerWidth !== 幅){ 幅 = innerWidth; draw(); } });
+</script>
+</body>
+</html>
